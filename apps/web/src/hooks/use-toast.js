@@ -3,7 +3,20 @@
 import * as React from "react"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+
+// 🔍 CODE REVIEW #27 — `TOAST_REMOVE_DELAY` com valor absurdamente alto
+// O delay de remoção dos toasts está configurado como 1.000.000 milissegundos,
+// o que equivale a aproximadamente 16 MINUTOS. Isso significa que um toast
+// "removido" na verdade continua alocado na memória por 16 minutos após ser
+// fechado. Em produção, isso pode causar vazamentos de memória acumulados
+// (memory leaks) se muitos toasts forem disparados ao longo de uma sessão longa.
+//
+// O valor provavelmente foi copiado de um boilerplate do shadcn/ui sem revisão.
+//
+// ✅ Sugestão: usar um valor adequado ao UX desejado:
+// const TOAST_REMOVE_DELAY = 5000; // 5 segundos é o padrão comum
+
+const TOAST_REMOVE_DELAY = 1000000 // ⚠️ ~16 minutos — valor incorreto
 
 const actionTypes = {
   ADD_TOAST: "ADD_TOAST",
@@ -20,6 +33,24 @@ function genId() {
 }
 
 const toastTimeouts = new Map()
+
+// 🔍 CODE REVIEW #28 — Estado global mutável fora do React (antipadrão arquitetural)
+// As variáveis `memoryState`, `listeners` e `count` são declaradas no escopo
+// do módulo (variáveis globais de singleton). Isso é um antipadrão em React porque:
+//
+// 1. TESTABILIDADE: Testes unitários que importam este hook compartilham o mesmo
+//    estado global entre si, causando interferência entre testes (test pollution).
+//
+// 2. SSR/CONCORRÊNCIA: Em ambientes com Server-Side Rendering ou React Concurrent
+//    Mode, estado global de módulo pode causar comportamentos imprevisíveis entre
+//    diferentes requests ou trees de renderização.
+//
+// 3. A diretiva `"use client"` no topo (linha 1) é específica do Next.js App Router
+//    e não tem efeito algum num projeto Vite — é um artefato de cópia de código.
+//
+// ✅ Sugestão para uma implementação mais limpa: usar o Zustand para gerenciar
+// o estado dos toasts de forma reativa e testável, ou mover o estado para dentro
+// de um React Context dedicado.
 
 const addToRemoveQueue = (toastId) => {
   if (toastTimeouts.has(toastId)) {
@@ -90,9 +121,9 @@ export const reducer = (state, action) => {
   }
 }
 
-const listeners = []
+const listeners = [] // ⚠️ Estado global — ver CODE REVIEW #28
 
-let memoryState = { toasts: [] }
+let memoryState = { toasts: [] } // ⚠️ Estado global — ver CODE REVIEW #28
 
 function dispatch(action) {
   memoryState = reducer(memoryState, action)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Helmet } from 'react-helmet';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Code, Sparkles } from 'lucide-react';
@@ -8,12 +8,35 @@ import Header from '@/components/Header.jsx';
 import Footer from '@/components/Footer.jsx';
 import { useLanguage } from '@/context/LanguageContext.jsx';
 
-// Typing animation hook
+// 🔍 CODE REVIEW #11 — Hook customizado definido dentro do arquivo de página (violação do SRP)
+// O hook `useTypingAnimation` está declarado diretamente em `HomePage.jsx`.
+// Por convenção e boas práticas do React, hooks customizados devem residir na
+// pasta `src/hooks/`, assim como o `use-toast.js` já faz.
+// Manter o hook aqui impede seu reuso em outros componentes e polui o arquivo
+// da página com lógica que não diz respeito à apresentação visual.
+//
+// Benefícios da extração:
+// - Reutilização: qualquer página/componente pode usar a animação de digitação
+// - Testabilidade: o hook pode ser testado isoladamente
+// - Legibilidade: o arquivo da página fica focado apenas no layout
+//
+// ✅ Sugestão: mover para `src/hooks/useTypingAnimation.js`
+
+// 🔍 CODE REVIEW #12 — Estado `isDone` declarado mas nunca utilizado (Dead Code)
+// Dentro do hook `useTypingAnimation`, o estado `isDone` é inicializado com
+// `useState(false)` mas jamais é lido ou retornado. Este é um exemplo clássico
+// de "dead code" — código que existe mas não tem efeito algum.
+// Além de aumentar o tamanho do bundle desnecessariamente, confunde quem lê o
+// código, que fica procurando onde `isDone` é usado.
+//
+// ✅ Sugestão: remover `isDone` completamente ou, se for uma funcionalidade
+// futura planejada, adicionar um comentário TODO explicando sua intenção.
+
 function useTypingAnimation(texts, typingSpeed = 80, pauseDuration = 1800, deletingSpeed = 45) {
   const [displayText, setDisplayText] = useState('');
   const [textIndex, setTextIndex] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isDone, setIsDone] = useState(false);
+  const [isDone, setIsDone] = useState(false); // ⚠️ Nunca utilizado — remover
 
   useEffect(() => {
     const currentText = texts[textIndex];
@@ -45,6 +68,24 @@ function useTypingAnimation(texts, typingSpeed = 80, pauseDuration = 1800, delet
 const HomePage = () => {
   const { t } = useLanguage();
 
+  // 🔍 CODE REVIEW #13 — `roleTexts` recriado a cada render sem memoização
+  // O array `roleTexts` é declarado diretamente no corpo do componente, o que
+  // significa que ele é recriado como um novo objeto a cada render. Isso faz
+  // com que o `useEffect` dentro de `useTypingAnimation` execute novamente
+  // sempre que `HomePage` re-renderizar (pois `texts` mudou de referência),
+  // podendo causar comportamentos inesperados ou loops na animação.
+  //
+  // ✅ Sugestão: memoizar com useMemo para garantir estabilidade de referência:
+  // const roleTexts = useMemo(() => [
+  //   t('home.subtitle'),
+  //   'Full Stack Developer',
+  //   'Open Source Enthusiast',
+  // ], [t]);
+  //
+  // Além disso, os textos hardcoded ('Full Stack Developer', 'Open Source Enthusiast')
+  // deveriam ser externalizados no arquivo de traduções para consistência com o
+  // sistema de i18n já implementado.
+
   const roleTexts = [
     t('home.subtitle'),
     'Full Stack Developer',
@@ -67,6 +108,9 @@ const HomePage = () => {
         <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
           {/* Background Image with Overlay */}
           <div className="absolute inset-0 z-0">
+            {/* ⚠️ Imagem do Unsplash carregada sem fallback e sem lazy loading.
+                Considere adicionar loading="lazy" e um fallback de cor sólida caso
+                a imagem falhe ao carregar (ex: via onError). */}
             <img
               src="https://images.unsplash.com/photo-1507146815454-9faa99d579aa"
               alt="Modern technology workspace with laptop and code"
@@ -158,7 +202,7 @@ const HomePage = () => {
             </div>
           </div>
 
-          {/* Scroll Indicator — outside inner container, anchored to section bottom */}
+          {/* Scroll Indicator */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

@@ -1,6 +1,19 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useMemo } from 'react';
 
-const ThemeContext = createContext();
+// 🔍 CODE REVIEW #5 — Dados de configuração de tema misturados com lógica de contexto
+// O objeto `themes` com todas as variáveis CSS está declarado diretamente neste
+// arquivo de contexto. Isso viola o Princípio da Responsabilidade Única (SRP).
+// O contexto deveria conter apenas a lógica de estado; os dados de configuração
+// dos temas deveriam estar em um arquivo separado, como `src/config/themes.js`
+// ou `src/constants/themes.js`.
+//
+// Benefícios da separação:
+// - Facilita adicionar/remover temas sem tocar na lógica do contexto
+// - Melhora a legibilidade: o contexto fica focado no comportamento
+// - Permite importar `themes` em outros lugares sem importar o contexto inteiro
+//
+// ✅ Sugestão: mover o objeto `themes` para `src/constants/themes.js`
+// e importá-lo aqui e nos componentes que precisam dele.
 
 export const themes = {
   dark: {
@@ -80,6 +93,18 @@ export const themes = {
   },
 };
 
+// 🔍 CODE REVIEW #6 — Falta de validação do valor lido do localStorage
+// O estado inicial lê `localStorage.getItem('portfolioTheme')` e usa o resultado
+// diretamente como tema. Se alguém alterar manualmente o localStorage para um
+// valor inválido (ex: "banana"), o app pode quebrar silenciosamente ao tentar
+// acessar `themes["banana"]?.vars` (retorna undefined) e aplicar CSS incorreto.
+//
+// ✅ Sugestão: validar o valor lido antes de usá-lo:
+// const saved = localStorage.getItem('portfolioTheme');
+// return (saved && themes[saved]) ? saved : 'dark';
+
+const ThemeContext = createContext();
+
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
     return localStorage.getItem('portfolioTheme') || 'dark';
@@ -92,16 +117,40 @@ export const ThemeProvider = ({ children }) => {
     Object.entries(vars).forEach(([key, value]) => {
       root.style.setProperty(key, value);
     });
-    // Remove all theme classes and add the current one
     root.classList.remove('theme-dark', 'theme-light', 'theme-purple');
     root.classList.add(`theme-${theme}`);
   }, [theme]);
+
+  // 🔍 CODE REVIEW #7 — `cycleTheme` com lista de temas duplicada (Magic Array)
+  // A função `cycleTheme` declara internamente o array `['dark', 'light', 'purple']`,
+  // que é uma duplicação das chaves do objeto `themes`. Se um novo tema for adicionado
+  // ao objeto `themes`, o desenvolvedor precisará lembrar de atualizar este array
+  // também — o que é um "shotgun surgery" (code smell).
+  //
+  // ✅ Sugestão: derivar a ordem diretamente das chaves do objeto themes:
+  // const cycleTheme = () => {
+  //   const order = Object.keys(themes); // ['dark', 'light', 'purple']
+  //   setTheme(prev => order[(order.indexOf(prev) + 1) % order.length]);
+  // };
 
   const cycleTheme = () => {
     const order = ['dark', 'light', 'purple'];
     const currentIndex = order.indexOf(theme);
     setTheme(order[(currentIndex + 1) % order.length]);
   };
+
+  // 🔍 CODE REVIEW #8 — Valor do contexto não está memoizado (useMemo)
+  // O objeto `value` passado ao Provider é recriado a cada render do ThemeProvider,
+  // causando re-renders desnecessários em todos os consumidores do contexto.
+  // Usar `useMemo` garante que o objeto de valor só seja recriado quando o estado
+  // realmente mudar.
+  //
+  // ✅ Sugestão:
+  // const value = useMemo(
+  //   () => ({ theme, setTheme, cycleTheme, themes }),
+  //   [theme]
+  // );
+  // return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, cycleTheme, themes }}>
