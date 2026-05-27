@@ -10,6 +10,22 @@ import fotoPerfil from '@/components/image/Eu.png';
 const AboutPage = () => {
   const { t } = useLanguage();
 
+  // 🔍 CODE REVIEW #23 — Array de skills com dados hardcoded no componente (violação do SRP)
+  // O array `skills` é definido diretamente no componente com dados estáticos.
+  // Isso mistura dados de configuração com lógica de apresentação. Além disso,
+  // os ícones genéricos (Code2, Globe) estão sendo reutilizados para habilidades
+  // diferentes sem distinção visual significativa — `Code2` representa tanto C,
+  // JavaScript quanto Git, e `Globe` representa tanto HTML quanto GitHub.
+  //
+  // Benefícios de externalizar:
+  // - Adicionar/remover uma skill não exige abrir o componente
+  // - O componente fica focado apenas em como renderizar, não em quais dados mostrar
+  //
+  // ✅ Sugestão: mover para `src/data/skills.js` com ícones específicos por tecnologia,
+  // ou incluir as skills no `translations.json` para suportar múltiplos idiomas
+  // (ex: a descrição de cada skill). Considere também usar react-icons para ter
+  // ícones específicos por tecnologia (SiJava, SiJavascript, SiMysql etc.).
+
   const skills = [
     { name: 'C', icon: Code2, color: 'text-blue-500' },
     { name: 'Java', icon: Server, color: 'text-orange-500' },
@@ -42,7 +58,6 @@ const AboutPage = () => {
 
         <main className="pt-24 pb-16">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Page Header */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
@@ -57,9 +72,7 @@ const AboutPage = () => {
               </p>
             </motion.div>
 
-            {/* Profile Section */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-20">
-              {/* Photo with hover animation */}
               <motion.div
                 initial={{ opacity: 0, x: -30 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -72,7 +85,6 @@ const AboutPage = () => {
                   initial="rest"
                   animate="rest"
                 >
-                  {/* Rotating gradient behind */}
                   <motion.div
                     className="absolute inset-0 bg-gradient-to-br from-primary to-secondary rounded-2xl"
                     variants={{
@@ -82,7 +94,6 @@ const AboutPage = () => {
                     transition={{ duration: 0.35, ease: 'easeOut' }}
                   />
 
-                  {/* Second accent layer */}
                   <motion.div
                     className="absolute inset-0 bg-gradient-to-tr from-secondary/40 to-primary/40 rounded-2xl"
                     variants={{
@@ -92,7 +103,6 @@ const AboutPage = () => {
                     transition={{ duration: 0.35, ease: 'easeOut' }}
                   />
 
-                  {/* Photo */}
                   <motion.img
                     src={fotoPerfil}
                     alt="Vinícius Zegarra Palhares - Professional portrait"
@@ -104,7 +114,6 @@ const AboutPage = () => {
                     transition={{ duration: 0.35, ease: 'easeOut' }}
                   />
 
-                  {/* Overlay shimmer on hover */}
                   <motion.div
                     className="absolute inset-0 rounded-2xl bg-gradient-to-t from-primary/20 via-transparent to-transparent pointer-events-none"
                     variants={{
@@ -116,7 +125,6 @@ const AboutPage = () => {
                 </motion.div>
               </motion.div>
 
-              {/* Bio */}
               <motion.div
                 initial={{ opacity: 0, x: 30 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -140,7 +148,6 @@ const AboutPage = () => {
               </motion.div>
             </div>
 
-            {/* Skills Section */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
@@ -176,7 +183,6 @@ const AboutPage = () => {
               </div>
             </motion.div>
 
-            {/* Education Section */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
@@ -186,9 +192,19 @@ const AboutPage = () => {
                 {t('about.educationTitle')}
               </h2>
               <div className="max-w-3xl mx-auto">
+                {/* 🔍 CODE REVIEW #24 — Uso de `index` como key em lista (antipadrão)
+                    O `.map((edu, index) => (...))` usa `index` como `key`. Embora
+                    funcione quando a lista é estática, é um antipadrão do React:
+                    se a lista for reordenada ou itens forem inseridos/removidos,
+                    o React não consegue distinguir os elementos corretamente.
+                    
+                    ✅ Sugestão: usar um identificador único estável.
+                    Como a educação vem do sistema de traduções, usar o índice como
+                    sufixo de uma chave descritiva é aceitável aqui (ex: key={`edu-${edu.institution}`}),
+                    mas o ideal seria que cada entrada de educação tivesse um campo `id`. */}
                 {education.map((edu, index) => (
                   <div
-                    key={index}
+                    key={index} // ⚠️ Antipadrão — ver CODE REVIEW #24
                     className="bg-card border border-border rounded-2xl p-8 hover:border-primary transition-all"
                   >
                     <div className="flex items-start space-x-4">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Menu, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,19 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useLanguage } from '@/context/LanguageContext.jsx';
 import { useTheme, themes } from '@/context/ThemeContext.jsx';
 import { motion, AnimatePresence } from 'framer-motion';
+
+// 🔍 CODE REVIEW #18 — Componente `ThemeToggle` declarado dentro de Header.jsx
+// O componente `ThemeToggle` é um componente independente e reutilizável, mas
+// está declarado no mesmo arquivo que `Header`. Isso viola o princípio de
+// Separação de Responsabilidades (SRP) e impede a reutilização do `ThemeToggle`
+// em outros contextos (ex: uma página de configurações futura).
+//
+// Benefícios da extração:
+// - Cada componente tem seu próprio arquivo, facilitando a navegação no projeto
+// - O `ThemeToggle` pode ser importado e usado em qualquer parte da aplicação
+// - O arquivo Header.jsx fica mais limpo e focado
+//
+// ✅ Sugestão: mover para `src/components/ThemeToggle.jsx`
 
 const ThemeToggle = () => {
   const { theme, cycleTheme } = useTheme();
@@ -52,11 +65,41 @@ const Header = () => {
   const location = useLocation();
   const { language, toggleLanguage, t } = useLanguage();
 
+  // 🔍 CODE REVIEW #19 — Event listener de scroll sem throttle/debounce
+  // O handler `handleScroll` é disparado para CADA evento de scroll do usuário,
+  // que pode ocorrer dezenas de vezes por segundo. Sem throttle ou debounce,
+  // isso pode causar degradação de performance, especialmente em dispositivos
+  // menos potentes ou com muitos componentes no Header re-renderizando.
+  //
+  // ✅ Sugestão: usar throttle da biblioteca lodash ou implementar manualmente:
+  // const handleScroll = useCallback(() => {
+  //   setIsScrolled(window.scrollY > 20);
+  // }, []);
+  //
+  // Ou com throttle do lodash:
+  // const handleScroll = useMemo(
+  //   () => throttle(() => setIsScrolled(window.scrollY > 20), 100),
+  //   []
+  // );
+  // Lembrar de cancelar o throttle no cleanup: return () => handleScroll.cancel();
+
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 20);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
+
+  // 🔍 CODE REVIEW #20 — `navLinks` recriado a cada render sem memoização
+  // O array `navLinks` é declarado diretamente no corpo do componente Header,
+  // sendo recriado a cada render. Como ele depende de `t` (função do contexto),
+  // qualquer re-render do Header gera um novo array — o que força o re-render
+  // de todos os elementos filhos que recebem os links como prop.
+  //
+  // ✅ Sugestão: memoizar com useMemo:
+  // const navLinks = useMemo(() => [
+  //   { name: t('header.home'), path: '/' },
+  //   ...
+  // ], [t]);
 
   const navLinks = [
     { name: t('header.home'), path: '/' },
@@ -76,7 +119,6 @@ const Header = () => {
     >
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 md:h-20">
-          {/* Logo */}
           <Link to="/" className="flex items-center space-x-2 group">
             <span className="text-xl font-bold text-foreground">
               Davi<span className="text-primary">.</span>
@@ -84,7 +126,6 @@ const Header = () => {
           </Link>
 
           <div className="flex items-center space-x-2 md:space-x-3">
-            {/* Desktop Navigation */}
             <nav className="hidden md:flex items-center space-x-1">
               {navLinks.map((link) => (
                 <Link
@@ -101,10 +142,8 @@ const Header = () => {
               ))}
             </nav>
 
-            {/* Theme Toggle */}
             <ThemeToggle />
 
-            {/* Language Toggle */}
             <Button
               variant="ghost"
               size="sm"
@@ -127,7 +166,6 @@ const Header = () => {
               </AnimatePresence>
             </Button>
 
-            {/* Mobile Menu */}
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild className="md:hidden">
                 <Button variant="ghost" size="icon" className="text-foreground">

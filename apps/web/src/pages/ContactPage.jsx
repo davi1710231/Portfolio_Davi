@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet';
 import { motion } from 'framer-motion';
-import { Mail, Linkedin, Github, Twitter, Send, CheckCircle } from 'lucide-react';
+import { Mail, Linkedin, Github, Send, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,6 +10,20 @@ import { useToast } from '@/hooks/use-toast';
 import Header from '@/components/Header.jsx';
 import Footer from '@/components/Footer.jsx';
 import { useLanguage } from '@/context/LanguageContext.jsx';
+
+// 🔍 CODE REVIEW #14 — Dados de redes sociais duplicados entre ContactPage e Footer
+// O array `socialLinks` com os mesmos URLs (LinkedIn, GitHub, Email) aparece tanto
+// aqui quanto em `Footer.jsx`. Isso é uma violação do princípio DRY (Don't Repeat
+// Yourself). Se o desenvolvedor quiser atualizar uma URL ou adicionar uma rede social,
+// precisará alterar pelo menos dois arquivos — clássico "shotgun surgery".
+//
+// ✅ Sugestão: extrair para um arquivo de constantes compartilhadas:
+// `src/constants/socialLinks.js`
+// export const SOCIAL_LINKS = [
+//   { name: 'LinkedIn', href: 'https://...', icon: Linkedin },
+//   { name: 'GitHub',   href: 'https://...', icon: Github },
+//   { name: 'Email',    href: 'mailto:...',  icon: Mail },
+// ];
 
 const ContactPage = () => {
   const { toast } = useToast();
@@ -43,6 +57,21 @@ const ContactPage = () => {
     },
   ];
 
+  // 🔍 CODE REVIEW #15 — Validação de formulário manual sem biblioteca adequada
+  // A lógica de validação foi implementada manualmente com condicionais. Para
+  // formulários simples isso pode ser aceitável, mas a função `validateForm`
+  // não tem cobertura de todos os edge cases (ex: email com espaços no meio,
+  // nome com apenas espaços passando no `.trim()` mas com caracteres inválidos).
+  // Além disso, a regex de email usada é simples e não cobre todos os formatos
+  // válidos do RFC 5322.
+  //
+  // ✅ Sugestão: usar uma biblioteca de validação como `zod` + `react-hook-form`,
+  // que integra com shadcn/ui e oferece:
+  // - Schemas de validação reutilizáveis e tipados
+  // - Mensagens de erro declarativas
+  // - Validação em tempo real e no submit
+  // - Muito menos código boilerplate
+
   const validateForm = () => {
     const newErrors = {};
 
@@ -70,7 +99,6 @@ const ContactPage = () => {
       ...prev,
       [name]: value,
     }));
-    // Clear error for this field when user starts typing
     if (errors[name]) {
       setErrors((prev) => ({
         ...prev,
@@ -78,6 +106,31 @@ const ContactPage = () => {
       }));
     }
   };
+
+  // 🔍 CODE REVIEW #16 — Formulário salva dados no localStorage em vez de enviar para API
+  // O submit do formulário simula um envio com `setTimeout` e armazena os dados
+  // no `localStorage`. Isso é problemático por duas razões:
+  //
+  // 1. FUNCIONAL: O portfólio é um canal de contato real. As mensagens enviadas
+  //    ficam presas no navegador do próprio visitante e NUNCA chegam ao dono do
+  //    portfólio. Isso significa que nenhum contato será recebido de fato.
+  //
+  // 2. SEGURANÇA/PRIVACIDADE: Dados de contato de terceiros (nome, email, mensagem)
+  //    não deveriam ser gravados no localStorage — é um armazenamento não seguro,
+  //    acessível por qualquer script da página.
+  //
+  // ✅ Sugestão: integrar com um serviço de envio de emails como:
+  // - EmailJS (gratuito, fácil integração com React)
+  // - Formspree (formulário como serviço, sem backend necessário)
+  // - Resend (API moderna de envio de email)
+  //
+  // 🔍 CODE REVIEW #17 — Ícone `CheckCircle` usado como spinner de loading
+  // O ícone `CheckCircle` com `animate-spin` está sendo usado para indicar
+  // carregamento, o que é semanticamente incorreto. `CheckCircle` representa
+  // conclusão/sucesso, não carregamento. Isso pode confundir o usuário.
+  //
+  // ✅ Sugestão: usar o ícone `Loader2` do lucide-react (que é um círculo
+  // com abertura, visualmente adequado para girar) com `animate-spin`.
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -93,9 +146,8 @@ const ContactPage = () => {
 
     setIsSubmitting(true);
 
-    // Simulate form submission
+    // ⚠️ Simulação de envio — não envia email de fato. Ver CODE REVIEW #16.
     setTimeout(() => {
-      // Store in localStorage
       const submissions = JSON.parse(localStorage.getItem('contactSubmissions') || '[]');
       submissions.push({
         ...formData,
@@ -108,12 +160,7 @@ const ContactPage = () => {
         description: t('contact.success.desc'),
       });
 
-      // Reset form
-      setFormData({
-        name: '',
-        email: '',
-        message: '',
-      });
+      setFormData({ name: '', email: '', message: '' });
       setIsSubmitting(false);
     }, 1500);
   };
@@ -130,7 +177,6 @@ const ContactPage = () => {
 
         <main className="pt-24 pb-16">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-            {/* Page Header */}
             <motion.div
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
@@ -147,7 +193,6 @@ const ContactPage = () => {
 
             <div className="max-w-5xl mx-auto">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-                {/* Contact Form */}
                 <motion.div
                   initial={{ opacity: 0, x: -30 }}
                   animate={{ opacity: 1, x: 0 }}
@@ -158,7 +203,6 @@ const ContactPage = () => {
                       {t('contact.formTitle')}
                     </h2>
                     <form onSubmit={handleSubmit} className="space-y-6">
-                      {/* Name Field */}
                       <div className="space-y-2">
                         <Label htmlFor="name" className="text-foreground">
                           {t('contact.nameLabel')}
@@ -179,7 +223,6 @@ const ContactPage = () => {
                         )}
                       </div>
 
-                      {/* Email Field */}
                       <div className="space-y-2">
                         <Label htmlFor="email" className="text-foreground">
                           {t('contact.emailLabel')}
@@ -200,7 +243,6 @@ const ContactPage = () => {
                         )}
                       </div>
 
-                      {/* Message Field */}
                       <div className="space-y-2">
                         <Label htmlFor="message" className="text-foreground">
                           {t('contact.messageLabel')}
@@ -221,7 +263,6 @@ const ContactPage = () => {
                         )}
                       </div>
 
-                      {/* Submit Button */}
                       <Button
                         type="submit"
                         disabled={isSubmitting}
@@ -229,6 +270,8 @@ const ContactPage = () => {
                       >
                         {isSubmitting ? (
                           <>
+                            {/* ⚠️ CheckCircle não é semanticamente correto para loading.
+                                Ver CODE REVIEW #17. Usar <Loader2 className="animate-spin" /> */}
                             <CheckCircle className="w-5 h-5 mr-2 animate-spin" />
                             {t('contact.sending')}
                           </>
@@ -243,14 +286,12 @@ const ContactPage = () => {
                   </div>
                 </motion.div>
 
-                {/* Contact Info */}
                 <motion.div
                   initial={{ opacity: 0, x: 30 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ duration: 0.6, delay: 0.3 }}
                   className="space-y-8"
                 >
-                  {/* Social Links */}
                   <div className="bg-card border border-border rounded-2xl p-8">
                     <h2 className="text-2xl font-bold text-foreground mb-6">
                       {t('contact.connectTitle')}
@@ -275,7 +316,6 @@ const ContactPage = () => {
                     </div>
                   </div>
 
-                  {/* Additional Info */}
                   <div className="bg-card border border-border rounded-2xl p-8">
                     <h2 className="text-2xl font-bold text-foreground mb-4">
                       {t('contact.collabTitle')}
